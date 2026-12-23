@@ -647,6 +647,7 @@ function shell(body, { title, back = true } = {}) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${title} — ${SITE_TITLE}</title>
+<link rel="alternate" type="application/rss+xml" title="${SITE_TITLE}播客" href="feed.xml">
 <style>${CSS}</style>
 </head>
 <body>
@@ -757,7 +758,7 @@ const cards = files.map((file, idx) => {
 const indexPage = shell(`
 <div class="index-header fade">
   <h1>${SITE_TITLE}</h1>
-  <div class="index-header-meta">共 ${files.length} 期存档</div>
+  <div class="index-header-meta">共 ${files.length} 期存档 · <a href="feed.xml" style="color:inherit">播客订阅</a></div>
 </div>
 <div class="date-grid fade d1">
 ${cards}

@@ -8,7 +8,9 @@
 node run-digest.mjs 2026-11-19 2026-11-20 2026-11-21 --full
 ```
 
-- 出现「全文模式」→ 加 `--full`；出现「不 push / 只本地」→ 加 `--no-push`
+- 出现「全文模式」→ 加 `--full`；出现「不 push / 只本地」→ 加 `--no-push`；出现「不要播客 / 只文字」→ 加 `--no-podcast`
+- 阶段：`fetch → captcha → digest → podcast → build → push → done`。`podcast` 会自动生成口播稿（`make-script.mjs`）→ 云希男声 mp3（`make-audio.mjs`，`audio/wechat-digest-<日期>.mp3`）→ RSS（`make-feed.mjs`，`site/feed.xml`，只保留最近 90 期）；播客失败不阻塞日报入库，错误在 DONE JSON 的 `podcast.errors`
+- 播客订阅地址：`https://shjames.github.io/wechat-digest/feed.xml`（部署时由 GitHub Actions 跑 `make-feed.mjs` + `build-site.mjs`，`audio/` 随仓库提交上线）
 - stdout 是 JSON：`DONE` 完成；`ERROR` 报错；`NEEDS_CAPTCHA_VISION`（退出码 10）表示需要你看图点验证码
 - 验证码处理（全自动，见 `.workbuddy/skills/wechat-digest/SKILL.md`）：
   1. 用视觉能力打开输出里的 `screenshot` 截图，识别提示词对应的图片与「确定」按钮中心点

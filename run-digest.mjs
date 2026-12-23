@@ -13,6 +13,10 @@
  *   --full          全文模式（gen-digest 提取全文再摘要）
  *   --no-push       只生成本地文件，不 git commit/push
  *   --no-captcha    跳过验证码处理（账号被 -2041 限流时直接报错）
+ *   --no-podcast    跳过播客阶段（不生成口播稿/音频/RSS）
+ *
+ * 阶段：fetch → captcha → digest → podcast → build → push → done
+ *   podcast：make-script（口播稿）→ make-audio（云希语音）→ make-feed（RSS + 90 期滚动）
  *
  * 设计：脚本把整个任务拆成可恢复的状态机，状态写入 tmp/digest-job.json。
  *   遇到腾讯「点选图片」验证码时，脚本无法自己理解图片语义，会以退出码 10
@@ -136,7 +140,7 @@ async function main() {
   } else {
     const dates = args.filter((a) => /^\d{4}-\d{2}-\d{2}$/.test(a));
     if (!dates.length) {
-      console.error("用法: node run-digest.mjs <YYYY-MM-DD> [...] [--full] [--no-push] [--no-captcha]");
+      console.error("用法: node run-digest.mjs <YYYY-MM-DD> [...] [--full] [--no-push] [--no-captcha] [--no-podcast]");
       process.exit(1);
     }
     state = {
@@ -144,6 +148,7 @@ async function main() {
       mode: args.includes("--full") ? "full" : "brief",
       noPush: args.includes("--no-push"),
       noCaptcha: args.includes("--no-captcha"),
+      noPodcast: args.includes("--no-podcast"),
       index: 0,
       phase: "fetch",
       results: {},
@@ -263,7 +268,52 @@ async function main() {
       }
       log(r.stdout.trim().split("\n").slice(-1)[0]);
       state.index += 1;
-      state.phase = state.index < state.dates.length ? "fetch" : "build";
+      state.phase = state.index < state.dates.length ? "fetch" : (state.noPodcast ? "build" : "podcast");
+      saveJob(state);
+      continue;
+    }
+
+    // ── 阶段3.5：生成播客（口播稿 → 语音 → RSS）──────────────────
+    // 播客是附加产物：单日失败不阻塞日报入库，错误记入 podcast.errors 并随 DONE 返回
+    if (phase === "podcast") {
+      log("生成播客（口播稿 → 语音合成 → RSS）...");
+      const pod = { scripts: {}, audios: {}, errors: {} };
+      for (const date of state.dates) {
+        log(`  口播稿 ${date} ...`);
+        const s = runNode("make-script.mjs", [date]);
+        if (s.code !== 0) {
+          pod.errors[date] = `make-script: ${(s.stderr || s.stdout).trim().slice(-300)}`;
+          log(`  ✗ 口播稿失败: ${pod.errors[date]}`);
+          continue;
+        }
+        let sinfo = {};
+        try { sinfo = JSON.parse(s.stdout); } catch { /* ignore */ }
+        pod.scripts[date] = { chars: sinfo.chars, estMinutes: sinfo.estMinutes, usedLlm: !!sinfo.usedLlm };
+        log(`  语音合成 ${date}（${sinfo.chars} 字，预计 ${sinfo.estMinutes} 分钟）...`);
+
+        const a = runNode("make-audio.mjs", [date]);
+        if (a.code !== 0) {
+          pod.errors[date] = `make-audio: ${(a.stderr || a.stdout).trim().slice(-300)}`;
+          log(`  ✗ 语音合成失败: ${pod.errors[date]}`);
+          continue;
+        }
+        let ainfo = {};
+        try { ainfo = JSON.parse(a.stdout); } catch { /* ignore */ }
+        pod.audios[date] = { file: ainfo.audio, bytes: ainfo.bytes, minutes: ainfo.minutes, voice: ainfo.voice };
+        log(`  ✓ ${ainfo.audio}（${ainfo.minutes} 分钟，${(ainfo.bytes / 1024 / 1024).toFixed(1)}MB）`);
+      }
+      const f = runNode("make-feed.mjs", []);
+      if (f.code !== 0) {
+        pod.errors.feed = `make-feed: ${(f.stderr || f.stdout).trim().slice(-300)}`;
+        log(`  ✗ RSS 生成失败: ${pod.errors.feed}`);
+      } else {
+        let finfo = {};
+        try { finfo = JSON.parse(f.stdout); } catch { /* ignore */ }
+        pod.feed = { episodes: finfo.episodes, latest: finfo.latest, feedUrl: finfo.feedUrl };
+        log(`  ✓ RSS: ${finfo.episodes} 期，最新 ${finfo.latest}`);
+      }
+      state.podcast = pod;
+      state.phase = "build";
       saveJob(state);
       continue;
     }
@@ -286,8 +336,11 @@ async function main() {
     // ── 阶段5：提交推送 ──────────────────────────────────────────
     if (phase === "push") {
       log("提交并推送...");
-      // site/ 被 .gitignore 忽略，只提交 output 下的日报 md
-      const add = runGit(["add", "output"]);
+      // site/ 被 .gitignore 忽略，提交日报 md + 保留期内的播客音频 + 封面
+      const addPaths = ["output"].concat(
+        ["audio", "podcast-cover.png"].filter((p) => existsSync(resolve(ROOT, p)))
+      );
+      const add = runGit(["add", "-A", ...addPaths]);
       if (add.code !== 0) { out({ status: "ERROR", phase: "push", stderr: add.stderr }); process.exit(1); }
       const label = state.dates.length === 1 ? state.dates[0] : `${state.dates[0]}..${state.dates[state.dates.length - 1]}`;
       const commit = runGit(["commit", "-m", `add ${label} digest`]);
@@ -310,6 +363,7 @@ async function main() {
         mode: state.mode,
         results: state.results,
         files: state.dates.map((d) => `output/wechat-digest-${d}.md`),
+        podcast: state.podcast || null,
         pushed: !state.noPush,
       });
       clearJob();

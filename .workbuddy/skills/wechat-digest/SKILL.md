@@ -1,6 +1,6 @@
 ---
 name: wechat-digest
-description: 生成微信公众号日报（微信读书订阅号聚合）。当用户在 wechat-digest 项目中说「继续生成 YYYY-MM-DD … 公众号日报」「生成 X 月 X 日日报」「全文模式」「补这几天日报」「生成日报并推送」等时使用。自动完成抓取→验证码处理→全文提取→摘要→Markdown→建站→推送全流程，遇腾讯点选验证码时由 WorkBuddy 看图自动点击，无需人工介入。
+description: 生成微信公众号日报（微信读书订阅号聚合）。当用户在 wechat-digest 项目中说「继续生成 YYYY-MM-DD … 公众号日报」「生成 X 月 X 日日报」「全文模式」「补这几天日报」「生成日报并推送」等时使用。自动完成抓取→验证码处理→全文提取→摘要→Markdown→播客（口播稿/云希语音/RSS）→建站→推送全流程，遇腾讯点选验证码时由 WorkBuddy 看图自动点击，无需人工介入。
 ---
 
 # wechat-digest 一键生成工作流
@@ -15,7 +15,7 @@ description: 生成微信公众号日报（微信读书订阅号聚合）。当�
 - 「补一下昨天的公众号日报」
 - 「生成日报，不要 push」（→ 加 `--no-push`）
 
-解析出：**日期列表**（YYYY-MM-DD）、**模式**（出现「全文」→ `--full`，否则默认摘要）、**是否 push**（出现「不 push / 本地」→ `--no-push`）。
+解析出：**日期列表**（YYYY-MM-DD）、**模式**（出现「全文」→ `--full`，否则默认摘要）、**是否 push**（出现「不 push / 本地」→ `--no-push`）、**是否跳过播客**（出现「不要播客 / 只文字」→ `--no-podcast`）。
 
 ## 一句话执行流程（严格遵守）
 
@@ -24,8 +24,10 @@ description: 生成微信公众号日报（微信读书订阅号聚合）。当�
 ### 第 1 步：启动一键编排
 
 ```bash
-node run-digest.mjs <日期...> [--full] [--no-push]
+node run-digest.mjs <日期...> [--full] [--no-push] [--no-podcast]
 ```
+
+编排阶段：`fetch → captcha → digest → podcast → build → push → done`。`podcast` 阶段会把当天日报转成播客音频（`audio/wechat-digest-<日期>.mp3`，云希男声）并刷新 `site/feed.xml`（只保留最近 90 期）；播客失败不会阻塞日报入库，错误记录在 DONE JSON 的 `podcast.errors` 里。
 
 用 Bash 工具执行，仔细看 **stdout 的 JSON**（进度日志走 stderr，可以忽略）。可能结果：
 
@@ -82,7 +84,7 @@ node run-digest.mjs --resume
 
 ### 第 5 步：汇报结果
 
-告诉用户：生成了哪些日期、每篇篇数、文件路径 `output/wechat-digest-<日期>.md`、是否已 push。若用了 `--no-push`，提醒用户需要时可让你补 push。
+告诉用户：生成了哪些日期、每篇篇数、文件路径 `output/wechat-digest-<日期>.md`、播客音频 `audio/wechat-digest-<日期>.mp3`（时长/大小，见 DONE JSON 的 `podcast.audios`；若 `podcast.errors` 非空要如实说明）、是否已 push。播客订阅地址：`https://shjames.github.io/wechat-digest/feed.xml`。若用了 `--no-push`，提醒用户需要时可让你补 push。
 
 ## 重要约束
 
@@ -101,10 +103,14 @@ node run-digest.mjs --resume
 | `captcha-solver.mjs` | 验证码原子操作（prepare/shot/click/click-seq/verify/close） |
 | `fetch.mjs` | 抓取（被编排器调用，自动注入 `--no-captcha`） |
 | `gen-digest.mjs` | 全文提取 + Claude API 摘要（环境变量自动从 `~/.claude/settings.json` 注入） |
+| `make-script.mjs` | 日报 md → 播客口播稿 `tmp/script-<日期>.txt`（LLM 改写；无 API key 时自动降级为规则拼接） |
+| `make-audio.mjs` | 口播稿 → `audio/wechat-digest-<日期>.mp3`（调用 `tts-edge.py`，edge-tts 云希 `zh-CN-YunxiNeural` +8%） |
+| `make-feed.mjs` | 生成播客 RSS `site/feed.xml` + 同步 `site/audio/`，滚动保留最近 90 期 |
+| `make-cover.py` | 生成播客封面 `podcast-cover.png`（1400×1400，已提交，无需每次运行） |
 | `build-site.mjs` | 生成静态站点到 `site/` |
 
 ## 环境说明
 
 - CDP proxy：`http://localhost:3488`，连用户日常 Chrome（9222），携带微信读书登录态；脚本会自动启动 proxy
-- API 配置：`~/.claude/settings.json` 的 `env` 字段（`ANTHROPIC_*`），编排器自动注入，无需用户设置
+- API 配置：`~/.claude/settings.json` 的 `env` 字段（`ANTHROPIC_*`），编排器自动注入；若该文件没有 `ANTHROPIC_AUTH_TOKEN`（例如被 cc-switch 切走），摘要会失败、口播稿会自动降级为规则拼接，需提醒用户恢复配置
 - git push 用 `git -C "C:/Users/suzhiquan/privateProject/wechat-digest" push`（见 CLAUDE.md）
