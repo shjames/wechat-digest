@@ -66,6 +66,123 @@ function readFileSyncSafe(p) {
   catch { return ""; }
 }
 
+const escapeHtml = (s) =>
+  String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+function fmtShort(sec) {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function podcastHtml(eps, cover) {
+  const feedUrl = `${SITE_BASE}/feed.xml`;
+  const cards = eps.map((e) => {
+    const meta = parseDigestMeta(e.date);
+    const seconds = Math.round(e.bytes / 6000);
+    const intro = meta.titles.length ? ` 本期内容包括：${meta.titles.join("；")}等。` : "";
+    const desc = `共 ${meta.accounts || "若干"} 个账号、${meta.articles || "若干"} 篇文章。${intro}`;
+    return `  <section class="ep">
+    <div class="ep-head">
+      <span class="ep-date">${e.date}</span>
+      <span class="ep-dur">${fmtShort(seconds)}</span>
+    </div>
+    <p class="ep-desc">${escapeHtml(desc)}</p>
+    <audio controls preload="none" src="audio/${e.file}"></audio>
+    <a class="ep-link" href="${e.date}.html">查看文字版 →</a>
+  </section>`;
+  }).join("\n");
+
+  const coverTag = cover
+    ? `<img class="cover" src="podcast-cover.png" alt="封面">`
+    : "";
+
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>播客 · 公众号日报</title>
+<link rel="alternate" type="application/rss+xml" title="公众号日报播客" href="feed.xml">
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #f4f6fb; color: #1c2333;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .hero {
+    background: linear-gradient(160deg, #0b1233 0%, #1a2a6c 100%);
+    color: #fff; padding: 28px 20px 24px;
+  }
+  .hero-inner { max-width: 720px; margin: 0 auto; display: flex; gap: 18px; align-items: center; }
+  .cover { width: 108px; height: 108px; border-radius: 18px; object-fit: cover; flex: none;
+           box-shadow: 0 10px 28px rgba(0,0,0,.35); }
+  .hero h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: 1px; }
+  .hero p { margin: 0 0 14px; font-size: 13px; color: #a8c6ff; }
+  .btn {
+    display: inline-block; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.12);
+    color: #fff; font-size: 13px; padding: 8px 14px; border-radius: 999px; cursor: pointer;
+    text-decoration: none; font-family: inherit; -webkit-tap-highlight-color: transparent;
+  }
+  .btn:active { background: rgba(255,255,255,.25); }
+  #rssHint { margin-top: 8px; font-size: 11px; color: #7f9ad6; word-break: break-all; }
+  main { max-width: 720px; margin: 0 auto; padding: 18px 16px 48px; }
+  .count { font-size: 13px; color: #66708a; margin: 4px 2px 12px; }
+  .ep {
+    background: #fff; border-radius: 16px; padding: 16px 16px 14px; margin-bottom: 14px;
+    box-shadow: 0 2px 10px rgba(28,35,51,.06);
+  }
+  .ep-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .ep-date { font-size: 17px; font-weight: 700; }
+  .ep-dur { font-size: 13px; color: #66708a; }
+  .ep-desc { margin: 0 0 12px; font-size: 13px; line-height: 1.7; color: #4a5468; }
+  audio { width: 100%; height: 40px; display: block; }
+  .ep-link { display: inline-block; margin-top: 10px; font-size: 13px; color: #2b57d8; text-decoration: none; }
+  @media (max-width: 380px) { .cover { width: 84px; height: 84px; } .hero h1 { font-size: 20px; } }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="hero-inner">
+    ${coverTag}
+    <div>
+      <h1>公众号日报</h1>
+      <p>每天精选微信公众号文章，AI 语音讲解</p>
+      <button class="btn" id="copyRss" type="button">复制 RSS 订阅地址</button>
+      <a class="btn" href="index.html" style="margin-left:6px">文字版首页</a>
+      <div id="rssHint">${escapeHtml(feedUrl)}</div>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="count">共 ${eps.length} 期 · 点播放键直接听</div>
+${cards}
+</main>
+<script>
+(function () {
+  var url = ${JSON.stringify(feedUrl)};
+  var btn = document.getElementById("copyRss");
+  var hint = document.getElementById("rssHint");
+  btn.addEventListener("click", function () {
+    function done(ok) { hint.textContent = ok ? "已复制：" + url : url; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () { done(true); }, function () { done(false); });
+    } else {
+      var ta = document.createElement("textarea");
+      ta.value = url; document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta); done(ok);
+    }
+  });
+})();
+</script>
+</body>
+</html>
+`;
+}
+
 function main() {
   mkdirSync(AUDIO_DIR, { recursive: true });
   mkdirSync(SITE_AUDIO_DIR, { recursive: true });
@@ -148,6 +265,9 @@ ${items}
   mkdirSync(SITE_DIR, { recursive: true });
   writeFileSync(join(SITE_DIR, "feed.xml"), feed, "utf-8");
 
+  // 6. podcast.html —— 手机浏览器直接播放的网页版（不依赖播客 App）
+  writeFileSync(join(SITE_DIR, "podcast.html"), podcastHtml(eps, cover), "utf-8");
+
   const totalBytes = eps.reduce((s, e) => s + e.bytes, 0);
   out({
     episodes: eps.length,
@@ -156,6 +276,7 @@ ${items}
     latest: eps[0]?.date || null,
     feed: "site/feed.xml",
     feedUrl: `${SITE_BASE}/feed.xml`,
+    podcastPage: "site/podcast.html",
     audioDir: "site/audio",
     totalMB: +(totalBytes / 1024 / 1024).toFixed(1),
     cover: !!cover,

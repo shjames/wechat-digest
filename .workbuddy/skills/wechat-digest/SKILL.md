@@ -106,7 +106,7 @@ node run-digest.mjs --resume
 | `gen-digest.mjs` | 全文提取 + Claude API 摘要 |
 | `make-script.mjs` | 日报 md → 播客口播稿 `tmp/script-<日期>.txt`（LLM 改写；无 API key 时自动降级为规则拼接） |
 | `make-audio.mjs` | 口播稿 → `audio/wechat-digest-<日期>.mp3`（调用 `tts-edge.py`，edge-tts 云希 `zh-CN-YunxiNeural` +8%） |
-| `make-feed.mjs` | 生成播客 RSS `site/feed.xml` + 同步 `site/audio/`，滚动保留最近 90 期 |
+| `make-feed.mjs` | 生成播客 RSS `site/feed.xml`、网页播放页 `site/podcast.html` + 同步 `site/audio/`，滚动保留最近 90 期 |
 | `make-cover.py` | 生成播客封面 `podcast-cover.png`（1400×1400，已提交，无需每次运行） |
 | `build-site.mjs` | 生成静态站点到 `site/` |
 
