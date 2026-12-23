@@ -33,3 +33,5 @@ git -C C:\Users\suzhiquan\privateProject\wechat-digest push
 **执行要点**：
 - 所有 git push / 提交操作优先用 `git -C "完整项目路径" <命令>`，不要先 `cd` 再执行
 - push 失败时先换用 `-C` 形式重试，不要反复重试相同命令
+- 若报 `could not read Username for 'https://github.com': terminal prompts disabled`（GCM 当前直接退出失效），改用 wincred helper：
+  `git -c credential.helper= -c credential.helper=wincred -C "C:/Users/suzhiquan/privateProject/wechat-digest" push origin main`
