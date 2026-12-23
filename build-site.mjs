@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'fs';
 import { join } from 'path';
 import { marked } from 'marked';
 
@@ -252,6 +252,35 @@ body {
   color: var(--text3);
   margin-top: 4px;
 }
+
+/* ── podcast entry ── */
+.podcast-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 10px 0;
+  padding: 12px 14px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  box-shadow: var(--shadow);
+  text-decoration: none;
+  color: var(--text);
+  transition: box-shadow .15s ease, transform .15s ease;
+}
+.podcast-entry:active { transform: scale(.99); }
+.podcast-entry-cover {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  flex: none;
+  object-fit: cover;
+  box-shadow: 0 2px 8px rgba(0,0,0,.18);
+}
+.podcast-entry-body { flex: 1; min-width: 0; }
+.podcast-entry-title { display: block; font-size: 15px; font-weight: 700; }
+.podcast-entry-sub { display: block; font-size: 12px; color: var(--text2); margin-top: 2px; }
+.podcast-entry-go { flex: none; font-size: 13px; font-weight: 600; color: var(--accent); white-space: nowrap; }
 
 /* ── date grid ── */
 .date-grid {
@@ -755,11 +784,30 @@ const cards = files.map((file, idx) => {
 </a>`;
 }).join('\n');
 
+// 播客入口（由 make-feed.mjs 生成 site/podcast.html，存在时才展示）
+let podcastLatest = '';
+try {
+  const feedXml = readFileSync(join(SITE_DIR, 'feed.xml'), 'utf8');
+  const m = feedXml.match(/<item>\s*<title>[^<]*?(\d{4}-\d{2}-\d{2})<\/title>/);
+  if (m) podcastLatest = m[1];
+} catch { /* ignore */ }
+const podcastEntry = existsSync(join(SITE_DIR, 'podcast.html'))
+  ? `<a class="podcast-entry fade d1" href="podcast.html">
+  <img class="podcast-entry-cover" src="podcast-cover.png" alt="播客封面">
+  <span class="podcast-entry-body">
+    <span class="podcast-entry-title">听播客版</span>
+    <span class="podcast-entry-sub">AI 语音讲解，通勤路上听完全天要闻${podcastLatest ? ` · 最新 ${podcastLatest}` : ''}</span>
+  </span>
+  <span class="podcast-entry-go">去听 →</span>
+</a>`
+  : '';
+
 const indexPage = shell(`
 <div class="index-header fade">
   <h1>${SITE_TITLE}</h1>
   <div class="index-header-meta">共 ${files.length} 期存档 · <a href="podcast.html" style="color:inherit">播客</a> · <a href="feed.xml" style="color:inherit">RSS</a></div>
 </div>
+${podcastEntry}
 <div class="date-grid fade d1">
 ${cards}
 </div>
