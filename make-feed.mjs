@@ -101,7 +101,12 @@ function podcastHtml(eps, cover) {
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0b1233">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="公众号日报">
+<link rel="apple-touch-icon" href="podcast-cover.png">
 <title>播客 · 公众号日报</title>
 <link rel="alternate" type="application/rss+xml" title="公众号日报播客" href="feed.xml">
 <style>
