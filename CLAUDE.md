@@ -11,6 +11,7 @@ node run-digest.mjs 2026-11-19 2026-11-20 2026-11-21 --full
 - 出现「全文模式」→ 加 `--full`；出现「不 push / 只本地」→ 加 `--no-push`；出现「不要播客 / 只文字」→ 加 `--no-podcast`
 - 阶段：`fetch → captcha → digest → podcast → build → push → done`。`podcast` 会自动生成口播稿（`make-script.mjs`）→ 云希男声 mp3（`make-audio.mjs`，`audio/wechat-digest-<日期>.mp3`）→ RSS（`make-feed.mjs`，`site/feed.xml`，只保留最近 90 期）；播客失败不阻塞日报入库，错误在 DONE JSON 的 `podcast.errors`
 - 播客订阅地址：`https://shjames.github.io/wechat-digest/feed.xml`（部署时由 GitHub Actions 跑 `make-feed.mjs` + `build-site.mjs`，`audio/` 随仓库提交上线）
+- API 配置：`api-env.mjs` 统一读取，优先级 `进程环境变量` > `api-config.json`（项目根目录，已 gitignore）> `~/.claude/settings.json` 的 `env`。`api-config.json` 放 `ANTHROPIC_AUTH_TOKEN / ANTHROPIC_BASE_URL / ANTHROPIC_MODEL / ANTHROPIC_DEFAULT_HAIKU_MODEL`（取 cc-switch 的 `deepseek_by_llm`）；**不要依赖 `~/.claude/settings.json`**，cc-switch 切换 provider 会清掉其中 `ANTHROPIC_*`
 - stdout 是 JSON：`DONE` 完成；`ERROR` 报错；`NEEDS_CAPTCHA_VISION`（退出码 10）表示需要你看图点验证码
 - 验证码处理（全自动，见 `.workbuddy/skills/wechat-digest/SKILL.md`）：
   1. 用视觉能力打开输出里的 `screenshot` 截图，识别提示词对应的图片与「确定」按钮中心点

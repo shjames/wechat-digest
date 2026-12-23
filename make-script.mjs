@@ -14,7 +14,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { homedir } from "node:os";
+import { apiEnv } from "./api-env.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)));
 const DATE = process.argv[2];
@@ -28,14 +28,6 @@ const out = (o) => console.log(JSON.stringify(o, null, 2));
 
 const INPUT = resolve(ROOT, "output", `wechat-digest-${DATE}.md`);
 const OUTPUT = resolve(ROOT, "tmp", `script-${DATE}.txt`);
-
-function claudeEnv() {
-  const p = resolve(homedir(), ".claude/settings.json");
-  try {
-    const j = JSON.parse(readFileSync(p, "utf-8"));
-    return j.env && typeof j.env === "object" ? j.env : {};
-  } catch { return {}; }
-}
 
 // ── 解析日报 Markdown ────────────────────────────────────────────────────────
 
@@ -93,11 +85,11 @@ const SYSTEM_PROMPT = `你是一位播客主播，负责把微信公众号文章
 5. 只输出播报的文字本身，不要标题、序号、表情、空行说明，不要输出"好的"等应答`;
 
 async function callClaude(userText, maxTokens = 3600) {
-  const env = { ...process.env, ...claudeEnv() };
+  const env = { ...process.env, ...apiEnv() };
   const token = env.ANTHROPIC_AUTH_TOKEN;
   const base = env.ANTHROPIC_BASE_URL || "https://api.anthropic.com";
   const model = env.ANTHROPIC_DEFAULT_HAIKU_MODEL || "claude-haiku-4-5-20251001";
-  if (!token) throw new Error("缺少 ANTHROPIC_AUTH_TOKEN");
+  if (!token) throw new Error("缺少 ANTHROPIC_AUTH_TOKEN（检查项目根目录 api-config.json）");
   const res = await fetch(new URL("/v1/messages", base), {
     method: "POST",
     headers: {

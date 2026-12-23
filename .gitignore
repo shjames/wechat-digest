@@ -3,3 +3,4 @@ site/
 tmp/
 .claude/
 .workbuddy/memory/
+api-config.json

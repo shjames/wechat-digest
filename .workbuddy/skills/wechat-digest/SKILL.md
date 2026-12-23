@@ -102,7 +102,8 @@ node run-digest.mjs --resume
 | `run-digest.mjs` | 主编排器（状态机，可恢复） |
 | `captcha-solver.mjs` | 验证码原子操作（prepare/shot/click/click-seq/verify/close） |
 | `fetch.mjs` | 抓取（被编排器调用，自动注入 `--no-captcha`） |
-| `gen-digest.mjs` | 全文提取 + Claude API 摘要（环境变量自动从 `~/.claude/settings.json` 注入） |
+| `api-env.mjs` | 统一读取 API 配置（`api-config.json` 优先），供 gen-digest / make-script / run-digest 使用 |
+| `gen-digest.mjs` | 全文提取 + Claude API 摘要 |
 | `make-script.mjs` | 日报 md → 播客口播稿 `tmp/script-<日期>.txt`（LLM 改写；无 API key 时自动降级为规则拼接） |
 | `make-audio.mjs` | 口播稿 → `audio/wechat-digest-<日期>.mp3`（调用 `tts-edge.py`，edge-tts 云希 `zh-CN-YunxiNeural` +8%） |
 | `make-feed.mjs` | 生成播客 RSS `site/feed.xml` + 同步 `site/audio/`，滚动保留最近 90 期 |
@@ -112,5 +113,5 @@ node run-digest.mjs --resume
 ## 环境说明
 
 - CDP proxy：`http://localhost:3488`，连用户日常 Chrome（9222），携带微信读书登录态；脚本会自动启动 proxy
-- API 配置：`~/.claude/settings.json` 的 `env` 字段（`ANTHROPIC_*`），编排器自动注入；若该文件没有 `ANTHROPIC_AUTH_TOKEN`（例如被 cc-switch 切走），摘要会失败、口播稿会自动降级为规则拼接，需提醒用户恢复配置
+- API 配置：由 `api-env.mjs` 统一读取，优先级 `进程环境变量` > 项目根目录 `api-config.json`（已 gitignore，不随仓库提交）> `~/.claude/settings.json` 的 `env`。`api-config.json` 存的是 cc-switch 里 `deepseek_by_llm` 的 `ANTHROPIC_AUTH_TOKEN / ANTHROPIC_BASE_URL / ANTHROPIC_MODEL / ANTHROPIC_DEFAULT_HAIKU_MODEL`，**不依赖 cc-switch 当前选中哪个 provider**；如果三个来源都没有 token，摘要会失败、口播稿降级为规则拼接，需提醒用户检查 `api-config.json`
 - git push 用 `git -C "C:/Users/suzhiquan/privateProject/wechat-digest" push`（见 CLAUDE.md）

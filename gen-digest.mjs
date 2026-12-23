@@ -6,6 +6,7 @@
 import http from 'http';
 import https from 'https';
 import fs from 'fs';
+import { apiEnv } from './api-env.mjs';
 
 const DATE = process.argv[2];
 if (!DATE) { console.error('Usage: node gen-digest.mjs YYYY-MM-DD'); process.exit(1); }
@@ -15,9 +16,10 @@ const FETCH_FILE = `tmp/fetch-result-${MMDD}.json`;
 const CONTENT_FILE = `tmp/content-${MMDD}.json`;
 const OUTPUT_FILE = `output/wechat-digest-${DATE}.md`;
 
-const API_KEY = process.env.ANTHROPIC_AUTH_TOKEN;
-const BASE_URL = process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com';
-const MODEL = process.env.ANTHROPIC_DEFAULT_HAIKU_MODEL || 'claude-haiku-4-5-20251001';
+const API_ENV = apiEnv();
+const API_KEY = API_ENV.ANTHROPIC_AUTH_TOKEN;
+const BASE_URL = API_ENV.ANTHROPIC_BASE_URL || 'https://api.anthropic.com';
+const MODEL = API_ENV.ANTHROPIC_DEFAULT_HAIKU_MODEL || 'claude-haiku-4-5-20251001';
 
 // ── CDP helpers ──────────────────────────────────────────────────────────────
 

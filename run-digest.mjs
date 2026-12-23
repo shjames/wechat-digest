@@ -30,8 +30,8 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { homedir } from "node:os";
 import { spawnSync } from "node:child_process";
+import { apiEnv } from "./api-env.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)));
 const TMP = resolve(ROOT, "tmp");
@@ -52,21 +52,13 @@ function saveJob(job) {
 }
 function clearJob() { try { unlinkSync(JOB_FILE); } catch { /* ignore */ } }
 
-// 从 ~/.claude/settings.json 的 env 字段加载 API 配置（gen-digest 需要）
-function claudeEnv() {
-  const p = resolve(homedir(), ".claude/settings.json");
-  try {
-    const j = JSON.parse(readFileSync(p, "utf-8"));
-    return j.env && typeof j.env === "object" ? j.env : {};
-  } catch { return {}; }
-}
-
+// API 配置由 api-env.mjs 统一提供（api-config.json 优先，不依赖 cc-switch 当前 provider）
 function runNode(script, scriptArgs, opts = {}) {
   const r = spawnSync("node", [resolve(ROOT, script), ...scriptArgs], {
     cwd: ROOT,
     encoding: "utf-8",
     maxBuffer: 16 * 1024 * 1024,
-    env: { ...process.env, ...claudeEnv() },
+    env: { ...process.env, ...apiEnv() },
     ...opts,
   });
   return {
