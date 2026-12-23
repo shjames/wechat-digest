@@ -113,5 +113,5 @@ node run-digest.mjs --resume
 ## 环境说明
 
 - CDP proxy：`http://localhost:3488`，连用户日常 Chrome（9222），携带微信读书登录态；脚本会自动启动 proxy
-- API 配置：由 `api-env.mjs` 统一读取，优先级 `进程环境变量` > 项目根目录 `api-config.json`（已 gitignore，不随仓库提交）> `~/.claude/settings.json` 的 `env`。`api-config.json` 存的是 cc-switch 里 `deepseek_by_llm` 的 `ANTHROPIC_AUTH_TOKEN / ANTHROPIC_BASE_URL / ANTHROPIC_MODEL / ANTHROPIC_DEFAULT_HAIKU_MODEL`，**不依赖 cc-switch 当前选中哪个 provider**；如果三个来源都没有 token，摘要会失败、口播稿降级为规则拼接，需提醒用户检查 `api-config.json`
+- API 配置：由 `api-env.mjs` 统一读取，优先级 `进程环境变量` > （可选）项目根目录 `api-config.json` > **`~/.workbuddy/models.json`**（WorkBuddy 自定义模型配置：`deepseek-flash` 的 `url` / `apiKey`，自动换算成 `ANTHROPIC_BASE_URL` / `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_MODEL` / `ANTHROPIC_DEFAULT_HAIKU_MODEL`）> `~/.claude/settings.json` 的 `env`。**不依赖 cc-switch 当前选中哪个 provider**，也不在项目里存 token 副本；如果所有来源都没有 token，摘要会失败、口播稿降级为规则拼接，需提醒用户检查 WorkBuddy 的模型配置
 - git push 用 `git -C "C:/Users/suzhiquan/privateProject/wechat-digest" push`（见 CLAUDE.md）
